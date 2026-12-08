@@ -32,23 +32,27 @@
     });
   })();
 
-  /* ---------- image fallback system ----------
-     Any <img data-fallback> that fails to load (because the real photo
-     hasn't been added yet) reveals a sibling .fig-fallback placeholder
-     instead of a broken-image icon. Once a real file is dropped in at the
-     documented path, it will load normally and the placeholder never shows. */
+  /* Hide missing images instead of showing file paths to visitors. */
   document.querySelectorAll("img[data-fallback]").forEach(function (img) {
-    var fallback = img.parentElement.querySelector(".fig-fallback");
-    if (!fallback) return;
-    img.addEventListener("error", function () {
-      img.style.display = "none";
-      fallback.classList.add("show");
-    });
-    // handle images that are already broken by the time JS runs
-    if (img.complete && img.naturalWidth === 0) {
-      img.style.display = "none";
-      fallback.classList.add("show");
+    function hideMissing() {
+      var fig = img.closest("figure");
+      if (!fig) return;
+      fig.hidden = true;
+      fig.removeAttribute("tabindex");
+      var parent = fig.parentElement;
+      if (parent.classList.contains("split-media") || parent.classList.contains("fc-media")) {
+        if (!parent.querySelector("figure:not([hidden])")) {
+          parent.hidden = true;
+          parent.parentElement.classList.add("no-media");
+        }
+      }
+      if (fig.classList.contains("hero-photo")) {
+        var caption = fig.nextElementSibling;
+        if (caption && caption.classList.contains("hero-photo-caption")) caption.hidden = true;
+      }
     }
+    img.addEventListener("error", hideMissing);
+    if (img.complete && img.naturalWidth === 0) hideMissing();
   });
 
   /* ---------- scroll reveal ---------- */
@@ -100,12 +104,13 @@
 
     document.querySelectorAll(".fig-click").forEach(function (trigger) {
       var img = trigger.querySelector("img");
+      if (trigger.hidden) return;
       trigger.setAttribute("tabindex", "0");
       trigger.setAttribute("role", "button");
       trigger.setAttribute("aria-label", "Enlarge image");
       function activate() {
         // don't try to enlarge a placeholder that failed to load
-        if (!img || img.style.display === "none") return;
+        if (!img || trigger.hidden || !img.complete || !img.naturalWidth) return;
         var caption = trigger.getAttribute("data-caption") || "";
         openLightbox(img.src, img.alt, caption);
       }
